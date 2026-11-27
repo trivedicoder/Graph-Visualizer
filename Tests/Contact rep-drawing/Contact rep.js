@@ -24,7 +24,7 @@ const RelApi = typeof require === 'function' ? require('./REL.js') : window.Plan
 const XmlApi = typeof require === 'function' ? require('./PlanarXML.js') : window.PlanarXML;
 
 // ----------------- constants ----------
-const EPS = 100000000;
+const EPS = 1e-9; // tolerance for floating-point comparisons (e.g. rectangle edges that should be equal)
 
 
 // ---------- helpers ----------

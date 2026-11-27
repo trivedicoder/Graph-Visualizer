@@ -25,7 +25,32 @@
   'use strict';
 
   const SIDES = ['north', 'east', 'south', 'west'];
-  const PTP = typeof require === 'function' ? require('./PTP.js') : root.PTP;
+  const loadErrors = {};
+
+  // Load a class from a file next to REL.js: require() in Node, a <script> tag in the browser.
+  function loadSibling(file, globalName) {
+    if (typeof require === 'function') return require('./' + file);
+    if (root[globalName] || !root.document) return root[globalName];
+    const currentScript = root.document.currentScript;
+    if (!currentScript || !currentScript.src) {
+      loadErrors[globalName] = `Could not determine REL.js URL to load ${file}.`;
+      return null;
+    }
+    const script = root.document.createElement('script');
+    script.src = new root.URL(file, currentScript.src).href;
+    script.onerror = () => { loadErrors[globalName] = `Could not load ${file} from ${script.src}.`; };
+    (root.document.head || root.document.documentElement).appendChild(script);
+    return null;
+  }
+
+  // The class itself, or null if the browser has not finished loading the file yet.
+  function sibling(loadedClass, globalName) {
+    const found = loadedClass || (root && root[globalName]);
+    return typeof found === 'function' ? found : null;
+  }
+
+  const PTP = loadSibling('PTP.js', 'PTP');
+  const RCO = loadSibling('RCO.js', 'RefinedCanonicalOrder');
 
   // ---------- small helpers ----------
 
@@ -210,163 +235,26 @@
 
   // Properly triangulated planar graph (slide 13): every inner face is a triangle, the outer
   // face is N-E-S-W, and there is no separating triangle.
-  /*function checkPTP(rotation, poles) {
-    const problems = [];
-    const n = rotation.size;
-    const m = countEdges(rotation);
-    if (n < 5) problems.push(`Need at least one vertex inside N-E-S-W (graph has ${n} vertices).`);
-
-    const faces = traceFaces(rotation);
-    if (n - m + faces.length !== 2) {
-      problems.push(`Embedding is not planar: V - E + F = ${n} - ${m} + ${faces.length} = ${n - m + faces.length}, expected 2. Some edges probably cross.`);
-      return problems;
+    function checkPTP(rotation, poles) {
+    const PTPClass = sibling(PTP, 'PTP');
+    if (!PTPClass) {
+      return [loadErrors.PTP || 'PTP.js is still loading; retry the PTP check shortly.'];
     }
-
-    // Normalized orientation: the outer face is the one containing the dart N -> E.
-    const outerKey = dartKey(poles.north, poles.east);
-    const faceKeys = new Set();
-    for (const face of faces) {
-      const darts = face.map((v, i) => dartKey(v, face[(i + 1) % face.length]));
-      if (darts.includes(outerKey)) {
-        const ring = SIDES.map((s) => poles[s]);
-        const start = face.indexOf(poles.north);
-        const rotated = face.slice(start).concat(face.slice(0, start));
-        if (rotated.length !== 4 || rotated.some((v, i) => v !== ring[i])) {
-          problems.push(`Outer face is ${face.map(label).join('-')}; it must be exactly N-E-S-W.`);
-        }
-        continue;
-      }
-      if (face.length !== 3) {
-        problems.push(`Inner face ${face.map(label).join('-')} is not a triangle; add a diagonal.`);
-      } else {
-        faceKeys.add([...face].map(String).sort().join('\u0000'));
-      }
-    }
-
-    // Every triangle of the graph must be a face; otherwise it separates inside from outside.
-    const neighborSets = new Map([...rotation].map(([v, list]) => [v, new Set(list)]));
-    const order = new Map([...rotation.keys()].map((v, i) => [v, i]));
-    for (const [u, list] of rotation) {
-      for (const v of list) {
-        if (order.get(v) <= order.get(u)) continue;
-        for (const w of list) {
-          if (order.get(w) <= order.get(v) || !neighborSets.get(v).has(w)) continue;
-          if (!faceKeys.has([u, v, w].map(String).sort().join('\u0000'))) {
-            problems.push(`Triangle ${label(u)}-${label(v)}-${label(w)} is a separating triangle (it is not a face).`);
-          }
-        }
-      }
-    }
-    return problems;
-  }*/
-
-  function checkPTP(rotation, poles) {
-    return new PTP(rotation, poles).check().problems;
+    return new PTPClass(rotation, poles).check().problems;
   }
   // ---------- 5. refined canonical order (slide 16) ----------
 
-  // Peel vertices off the top: v_n = N first, then repeatedly remove an outer vertex v_k
-  // such that
-  //   (a) G_{k-1} = G_k - v_k is biconnected and its boundary still contains (v_S, v_W),
-  //   (b) v_k's neighbors in G_{k-1} form an interval (>= 2 vertices) of the path
-  //       C_{k-1} \ (v_S, v_W), which runs from v_W (left) over the top to v_S (right),
-  //   (c) if k <= n - 2, v_k has at least 2 neighbors that were already removed.
+  // The order itself lives in RCO.js. This still throws on failure, like
+  // before, so colorEdges and computeRegularEdgeLabeling did not need to change.
   function refinedCanonicalOrder(rotation, poles) {
-    const { north: N, south: S, west: W } = poles;
-    const n = rotation.size;
-    const index = indexRotation(rotation);
-    const alive = new Set(rotation.keys());
-    const removedNeighbors = new Map([...rotation.keys()].map((v) => [v, 0]));
-    const peeled = []; // v_n, v_{n-1}, ...
-
-    // Next alive neighbor after u around v.
-    function nextAlive(v, u) {
-      const list = rotation.get(v);
-      let i = index.get(v).get(u);
-      for (let step = 0; step < list.length; step++) {
-        i = (i + 1) % list.length;
-        if (alive.has(list[i])) return list[i];
-      }
-      return u;
+    const RCOClass = sibling(RCO, 'RefinedCanonicalOrder');
+    if (!RCOClass) {
+      throw new Error(loadErrors.RefinedCanonicalOrder || 'RCO.js is still loading; try again shortly.');
     }
-
-    // Outer boundary of the alive subgraph as the path W ... S, or null if it is not a
-    // simple cycle (then the subgraph is not biconnected).
-    function boundaryPath() {
-      const seq = [S];
-      const visited = new Set([S]);
-      let a = S, b = W;
-      for (let steps = 0; steps <= 2 * alive.size + 2; steps++) {
-        if (b === S) return nextAlive(S, a) === W ? seq.slice(1).concat([S]) : null;
-        if (visited.has(b)) return null;
-        visited.add(b);
-        seq.push(b);
-        const c = nextAlive(b, a);
-        a = b;
-        b = c;
-      }
-      return null;
-    }
-
-    function connected() {
-      const [start] = alive;
-      const seen = new Set([start]);
-      const queue = [start];
-      while (queue.length) {
-        const v = queue.pop();
-        for (const u of rotation.get(v)) {
-          if (alive.has(u) && !seen.has(u)) { seen.add(u); queue.push(u); }
-        }
-      }
-      return seen.size === alive.size;
-    }
-
-    function canRemove(v) {
-      alive.delete(v);
-      const path = boundaryPath();
-      let ok = path !== null && connected();
-      if (ok) {
-        const positions = rotation.get(v)
-          .filter((u) => alive.has(u))
-          .map((u) => path.indexOf(u))
-          .sort((x, y) => x - y);
-        ok = positions.length >= 2 && positions[0] >= 0 &&
-          positions.every((p, i) => i === 0 || p === positions[i - 1] + 1);
-      }
-      alive.add(v);
-      return ok;
-    }
-
-    function remove(v) {
-      alive.delete(v);
-      peeled.push(v);
-      for (const u of rotation.get(v)) removedNeighbors.set(u, removedNeighbors.get(u) + 1);
-    }
-
-    if (!canRemove(N)) throw new Error(`v_n = N ${label(N)} does not satisfy the canonical-order conditions.`);
-    remove(N);
-    // v_{n-1} = E (as in the lecture's example): every later v_k then needs two removed
-    // neighbors, and starting from the N-E corner guarantees one is always available.
-    if (!canRemove(poles.east)) throw new Error(`v_(n-1) = E ${label(poles.east)} does not satisfy the canonical-order conditions.`);
-    remove(poles.east);
-
-    for (let k = n - 2; k >= 4; k--) {
-      const path = boundaryPath();
-      let chosen = null;
-      for (const v of path) {
-        if (v === S || v === W) continue;
-        if (k <= n - 2 && removedNeighbors.get(v) < 2) continue;
-        if (canRemove(v)) { chosen = v; break; }
-      }
-      if (chosen === null) throw new Error(`No valid choice for v_${k}; boundary is ${path.map(label).join(' ')}.`);
-      remove(chosen);
-    }
-
-    const rest = [...alive].filter((v) => v !== S && v !== W);
-    if (rest.length !== 1) throw new Error('Canonical order did not end with the triangle v_S, v_W, v_3.');
-    return [S, W, rest[0], ...peeled.reverse()];
+    const { order, problems } = new RCOClass(rotation, poles).compute();
+    if (!order) throw new Error(problems.join(' '));
+    return order;
   }
-
   // ---------- 6. coloring (slide 18) ----------
 
   // Split v's circular order into higher neighbors v_k1..v_ko (left to right) and lower

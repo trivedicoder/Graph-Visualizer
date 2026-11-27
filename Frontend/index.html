@@ -44,7 +44,7 @@
   <script
   src="js/Editor.js"></script>
   <!-- The contact-representation code is shared with its Node tests until it moves into Frontend/js. -->
-  <!-- REL.js (circular orders -> canonical order -> REL) and PlanarXML.js (XML reader) must load before Contact rep.js. -->
+  <!-- REL.js loads its PTP.js dependency; PlanarXML.js provides XML parsing. -->
   <script src="../Tests/Contact%20rep-drawing/REL.js"></script>
   <script src="../Tests/Contact%20rep-drawing/PlanarXML.js"></script>
   <script src="../Tests/Contact%20rep-drawing/Contact%20rep.js"></script>
