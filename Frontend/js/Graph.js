@@ -7,7 +7,7 @@ class Graph {
   constructor(name) {
     this.name      = name
     this.vertices  = []         // each vertex: { id, x, y }  (x, y in pixels, already snapped to the grid)
-    this.edges     = []         // each edge:   { id, from, to }
+    this.edges     = []         // each edge:   { id, from, to, bends? }  (bends = corner points after an orthogonal drawing)
     this.nextId    = 0          // next vertex id
     this.nextEid   = 0          // next edge id
     this.undoStack = []
@@ -31,13 +31,16 @@ class Graph {
     return null
   }
 
-  edgeAt(x, y, tolerance) {                         // edge under the point, or null
+  edgeAt(x, y, tolerance) {                         // edge under the point, or null (follows the bends if it has them)
     for (var i = 0; i < this.edges.length; i++) {
       var e    = this.edges[i]
       var from = this.getVertex(e.from)
       var to   = this.getVertex(e.to)
       if (!from || !to) continue
-      if (this.distToSegment(x, y, from.x, from.y, to.x, to.y) < tolerance) return e
+      var pts = [from].concat(e.bends || [], [to])  // from, corners, to
+      for (var j = 0; j + 1 < pts.length; j++) {
+        if (this.distToSegment(x, y, pts[j].x, pts[j].y, pts[j + 1].x, pts[j + 1].y) < tolerance) return e
+      }
     }
     return null
   }

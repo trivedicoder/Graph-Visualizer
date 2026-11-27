@@ -57,8 +57,14 @@ class Editor {
     this.draw()
   }
 
-  clearStOrder() {                                  // the graph changed, so the order is out of date
+  clearStOrder() {                                  // the graph changed, so the order and bends are out of date
     this.stOrder = null
+    this.clearBends()
+  }
+
+  //______________________________ Orthogonal bends ______________________________
+  clearBends() {                                    // edges go back to straight lines
+    if (this.graph) this.graph.edges.forEach(e => delete e.bends)
   }
 
   //______________________________ Grid ______________________________
@@ -104,7 +110,7 @@ class Editor {
     }
   }
 
-  drawEdges() {
+  drawEdges() {                                     // straight line, or through the bends after an orthogonal drawing
     var ctx   = this.ctx
     var graph = this.graph
     graph.edges.forEach(function(e) {
@@ -113,9 +119,12 @@ class Editor {
       if (!from || !to) return
       ctx.beginPath()
       ctx.moveTo(from.x, from.y)
+      var bends = e.bends || []
+      bends.forEach(function(p) { ctx.lineTo(p.x, p.y) })
       ctx.lineTo(to.x, to.y)
       ctx.strokeStyle = '#ff5555'
       ctx.lineWidth   = 4
+      ctx.lineJoin    = 'round'                     // neat corners at the bends
       ctx.stroke()
     })
   }
@@ -326,6 +335,7 @@ class Editor {
     this.dragged = true
     v.x = sx
     v.y = sy
+    this.clearBends()                                   // bends don't fit the new spot any more
     this.draw()
   }
 

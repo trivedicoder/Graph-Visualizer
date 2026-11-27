@@ -10,19 +10,25 @@ class Buttons {
     this.hint        = document.getElementById('hint')
     this.pickedS     = null     // s, once the user has clicked it (st-ordering)
 
-    var on = function(id, fn) { document.getElementById(id).addEventListener('click', fn) }
+    var missing = []            // button ids that aren't in index.html
+    var on = function(id, fn) {
+      var el = document.getElementById(id)
+      if (el) el.addEventListener('click', fn)
+      else missing.push(id)
+    }
 
-    on('btnAdd',    () => this.setMode('add',    'Click on canvas to add vertices'))
-    on('btnEdge',   () => this.setMode('edge',   'Click two vertices to connect them'))
-    on('btnDelete', () => this.setMode('delete', 'Click on a vertex or edge to delete it'))
-    on('btnClear',  () => { this.editor.graph.clear(); this.editor.clearStOrder(); this.editor.setMode(this.editor.mode) })
-    on('btnNew',    () => this.newGraph())
-    on('btnundo',   () => { if (this.editor.graph.undo()) this.afterHistory('Undone') })
-    on('btnredo',   () => { if (this.editor.graph.redo()) this.afterHistory('Redone') })
-    on('btnSave',   () => { this.save(); this.setMode('add', 'Click on canvas to add vertices') })
+    on('btnAdd',     () => this.setMode('add',    'Click on canvas to add vertices'))
+    on('btnEdge',    () => this.setMode('edge',   'Click two vertices to connect them'))
+    on('btnDelete',  () => this.setMode('delete', 'Click on a vertex or edge to delete it'))
+    on('btnClear',   () => { this.editor.graph.clear(); this.editor.clearStOrder(); this.editor.setMode(this.editor.mode) })
+    on('btnNew',     () => this.newGraph())
+    on('btnundo',    () => { if (this.editor.graph.undo()) this.afterHistory('Undone') })
+    on('btnredo',    () => { if (this.editor.graph.redo()) this.afterHistory('Redone') })
+    on('btnSave',    () => { this.save(); this.setMode('add', 'Click on canvas to add vertices') })
     on('btnStOrder', () => this.runStOrdering())
-    on('btnXml', () => this.saveXml())
-    on('btnLoad',   () => {
+    on('btnOrtho',   () => this.runOrtho())
+    on('btnXml',     () => this.saveXml())
+    on('btnLoad',    () => {
       var intoNewTab = confirm('Load graph into a new tab?\n\nOK = New tab\nCancel = Replace current graph')
       this.load(intoNewTab)
       this.setMode('add', 'Click on canvas to add vertices')
@@ -31,6 +37,10 @@ class Buttons {
     this.editor.onPick = (v) => this.pickEnd(v)   // the Editor calls this when a vertex is clicked in 'pick' mode
 
     this.newGraph()             // start with Graph 1
+
+    // If the Orthogonal button can't work, say why straight away
+    if (missing.includes('btnOrtho')) this.hint.textContent = 'No button with id="btnOrtho" in index.html'
+    else if (this.orthoProblem())     this.hint.textContent = this.orthoProblem()
   }
 
   setMode(mode, hintText) {
@@ -39,16 +49,16 @@ class Buttons {
   }
 
   afterHistory(hintText) {                          // shared by undo and redo
-    this.editor.clearStOrder()                      // positions changed, so the s/t colours are out of date
+    this.editor.clearStOrder()                      // positions changed, so the s/t colours and bends are out of date
     this.editor.setMode(this.editor.mode)           // clears any half-picked edge and redraws
     this.hint.textContent = hintText
   }
 
   //______________________________ St-ordering ______________________________
   // Step 1: the button puts the editor in 'pick' mode and asks for s.
-  runStOrdering() {                                 // runs the st-ordering from Tests/St-ordering/v1.js
-    if (typeof v1 === 'undefined') {                // v1.js isn't loaded, so don't crash
-      alert('st-ordering code is not loaded')
+  runStOrdering() {                                 // runs the st-ordering from Tests/St-ordering/v2.js
+    if (typeof v2 === 'undefined') {                // v2.js isn't loaded, so don't crash
+      alert('st-ordering code (v2.js) is not loaded')
       return
     }
     if (this.editor.graph.vertices.length < 2) {
@@ -75,23 +85,47 @@ class Buttons {
 
     var s = this.pickedS, t = v.id                  // second click = t
     this.pickedS = null
-    var order = v1.run(this.editor, s, t)
+    this.editor.clearBends()                        // st-ordering moves vertices, so old bends are wrong
+    var order = v2.run(this.editor, s, t)
     if (order) {
       this.setMode('add', 'St-ordering: ' + order.join(' -> ') + '   (green = s, purple = t)')
       this.editor.showStOrder(order)
     } else {
-      this.setMode('add', 'St-ordering failed: ' + v1.lastError + ' Click St-ordering to try again.')
+      this.setMode('add', 'St-ordering failed: ' + v2.lastError + ' Click St-ordering to try again.')
+    }
+  }
+
+  //______________________________ Orthogonal drawing ______________________________
+  // Returns a message if a file the Orthogonal button needs isn't loaded, or null if everything is there.
+  orthoProblem() {
+    if (typeof v2    === 'undefined') return 'v2.js is not loaded. Check its <script> tag in index.html (it must come before main.js).'
+    if (typeof Faces === 'undefined') return 'faces.js is not loaded. Check its <script> tag in index.html (it must come before main.js).'
+    if (typeof Ortho === 'undefined') return 'ortho.js is not loaded. Check its <script> tag in index.html (it must come before main.js).'
+    return null
+  }
+
+  runOrtho() {                                      // orthogonal drawing from Tests/Orthogonal/ortho.js
+    var problem = this.orthoProblem()
+    if (problem) return this.setMode('add', problem)
+    try {
+      var d = Ortho.run(this.editor)
+      if (d.error) return this.setMode('add', 'Orthogonal drawing failed: ' + d.error)
+      this.setMode('add', 'Orthogonal: s = ' + d.s + ', t = ' + d.t + ', ' + Ortho.bendCount(d) + ' bends   (green = s, purple = t)')
+      this.editor.showStOrder(d.order)
+    } catch (err) {                                 // shows the real error instead of doing nothing
+      this.hint.textContent = 'Orthogonal crashed: ' + err.message
+      console.error(err)
     }
   }
 
   saveXml() {                                       // runs the XML export from Backend/XmlExport.js
-  if (typeof XmlExport === 'undefined') {         // XmlExport.js isn't loaded, so don't crash
-    alert('XML export code is not loaded')
-    return
+    if (typeof XmlExport === 'undefined') {         // XmlExport.js isn't loaded, so don't crash
+      alert('XML export code is not loaded')
+      return
+    }
+    var ex = new XmlExport(this.editor.graph, this.editor.GRID, this.editor.ORIGIN)
+    if (ex.run()) this.hint.textContent = 'Saved graph.xml'
   }
-  var ex = new XmlExport(this.editor.graph, this.editor.GRID, this.editor.ORIGIN)
-  if (ex.run()) this.hint.textContent = 'Saved graph.xml'
-}
 
   //______________________________ Tabs ______________________________
   newGraph(graph) {                                 // add a tab (empty unless a graph is given)
@@ -107,6 +141,7 @@ class Buttons {
 
   renderTabs() {
     var container = document.getElementById('tabs')
+    if (!container) return                          // page has no tab bar
     container.innerHTML = ''
     this.graphs.forEach((graph, index) => {
       var tab = document.createElement('button')

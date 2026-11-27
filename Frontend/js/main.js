@@ -4,9 +4,9 @@ class Algorithms {
   }
 
   stOrdering(graph) {                               // picks s and t itself, returns { order } or { error }
-    var ends = v1.pickEnds(graph)
+    var ends = v2.pickEnds(graph)
     if (ends.error) return ends
-    return v1.compute(graph, ends.s, ends.t)
+    return v2.compute(graph, ends.s, ends.t)
   }
 }
 
