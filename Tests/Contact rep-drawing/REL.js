@@ -1,5 +1,4 @@
-// TESTING  
-// 
+
 //Planar embedding -> refined canonical order -> regular edge labeling ----------
 //
 // Everything here works on a ROTATION SYSTEM: Map<vertexId, neighborId[]>, where each
