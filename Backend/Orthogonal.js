@@ -5,7 +5,7 @@ class Ortho {
   }
 
   //______________________________ Picking s and t ______________________________
-  // s = the lowest vertex. t = the neighbour of s on the outside edge of the graph.
+  // Used when the user doesn't pick: s = the lowest vertex, t = the neighbour of s on the outside of the graph.
   static pickEnds(graph, rot) {
     var s = null
     for (var v of graph.vertices) {
@@ -16,11 +16,23 @@ class Ortho {
     return { s: s.id, t: this.clockwise(graph, s.id, rot.get(s.id), 270)[0] }
   }
 
+  // s and t must be on the same face. That face becomes the "outside" of the drawing.
+  // Returns the angle at s to start turning from (pointing into that face), or null if s and t share no face.
+  static outsideAngle(graph, s, t) {
+    var faces = Faces.compute(graph).faces
+    var both  = (f) => f.vertices.includes(s) && f.vertices.includes(t)
+    var f = faces.find(f => f.outer && both(f)) || faces.find(both)   // use the real outside if we can
+    if (!f) return null
+    var n      = f.vertices.length
+    var before = f.vertices[(f.vertices.indexOf(s) - 1 + n) % n]       // the face walk comes into s from here
+    return Faces.angle(graph.getVertex(s), graph.getVertex(before)) - 0.001   // just past that edge, inside the face
+  }
+
   // Sorts the neighbours of v clockwise, starting at angle 'start' (270 = straight down).
   // Above v, clockwise means left to right.
   static clockwise(graph, v, list, start) {
     var me   = graph.getVertex(v)
-    var turn = (w) => (start - Faces.angle(me, graph.getVertex(w)) + 360) % 360
+    var turn = (w) => ((start - Faces.angle(me, graph.getVertex(w))) % 360 + 360) % 360
     return list.slice().sort((a, b) => turn(a) - turn(b))
   }
 
@@ -46,17 +58,18 @@ class Ortho {
 
   //______________________________ Edge order ______________________________
   // The neighbours of v that come later in the order, from left to right.
-  // Start turning from an edge coming in (or from straight down for s).
-  static outsLeftToRight(graph, rot, pos, v, ins) {
+  // Start turning from an edge coming in (for s: from the outside face).
+  static outsLeftToRight(graph, rot, pos, v, ins, sStart) {
     var ups   = rot.get(v).filter(w => pos.get(w) > pos.get(v))
-    var start = ins.length ? Faces.angle(graph.getVertex(v), graph.getVertex(ins[0].from)) : 270
+    var start = ins.length ? Faces.angle(graph.getVertex(v), graph.getVertex(ins[0].from)) : sStart
     return this.clockwise(graph, v, ups, start)
   }
 
   //______________________________ Main part ______________________________
   // Makes the drawing in grid units (row 0 at the bottom).
+  // s and t are the vertices the user picked. Leave them out to pick automatically.
   // Returns { vertices, edges, order, s, t }, or { error } if it can't.
-  static compute(graph) {
+  static compute(graph, s, t) {
     // Check the graph first
     if (Faces.findCrossing(graph)) return { error: 'Some edges cross. Draw the graph without crossings first.' }
     var rot = Faces.buildRotation(graph)
@@ -64,12 +77,19 @@ class Ortho {
       if (nbs.length > 4) return { error: 'Vertex ' + id + ' has ' + nbs.length + ' edges. Each vertex can have at most 4.' }
     }
 
-    // Get s, t and the st-ordering
-    var ends = this.pickEnds(graph, rot)
-    if (ends.error) return ends
-    var s = ends.s, t = ends.t
+    // Get s and t (the user's, or picked automatically)
+    if (s === undefined || t === undefined) {
+      var ends = this.pickEnds(graph, rot)
+      if (ends.error) return ends
+      s = ends.s
+      t = ends.t
+    }
+    if (s === t) return { error: 's and t must be two different vertices.' }
+    var sStart = this.outsideAngle(graph, s, t)
+    if (sStart === null) return { error: 's (' + s + ') and t (' + t + ') are not on the same face. Pick two vertices on the outside of the graph.' }
 
-    var st = v2.compute(graph, s, t)
+    // st-ordering from StOrdering.js
+    var st = StOrdering.compute(graph, s, t)
     if (st.error) return st
     var order = st.order
     var pos   = new Map(order.map((v, i) => [v, i]))   // vertex -> its place in the order
@@ -84,7 +104,7 @@ class Ortho {
       var v     = order[k]
       var ins   = open.filter(e => e.to === v)      // edges coming in from below
       var first = open.indexOf(ins[0])
-      var outs  = this.outsLeftToRight(graph, rot, pos, v, ins).map(w => ({ from: v, to: w }))   // edges going up
+      var outs  = this.outsLeftToRight(graph, rot, pos, v, ins, sStart).map(w => ({ from: v, to: w }))   // edges going up
       E.push(...outs)
 
       // Give each incoming edge a side. v goes on the column of the S one.
@@ -218,8 +238,9 @@ class Ortho {
   }
 
   // Does everything: make the drawing, check it, show it. Returns the drawing, or { error }.
-  static run(editor) {
-    var d = this.compute(editor.graph)
+  // s and t are the vertices the user clicked (leave them out to pick automatically).
+  static run(editor, s, t) {
+    var d = this.compute(editor.graph, s, t)
     if (d.error) return d
     var problem = this.findProblem(editor.graph, d)
     if (problem) return { error: 'The drawing is not valid: ' + problem }

@@ -1,4 +1,4 @@
-class v2 {
+class StOrdering {
 
   // Makes a list of neighbours for each vertex using the edges.
   static buildNeighbours(graph) {
@@ -111,7 +111,7 @@ static isValid(graph, order, s, t) {
 
   // Runs the whole st-ordering process: compute order, validate, and apply.
   // s and t are the vertices the user clicked. If they're left out, pickEnds chooses them (old behaviour).
-  // Returns the order if successful, or false if not (the reason is kept in v2.lastError).
+  // Returns the order if successful, or false if not (the reason is kept in StOrdering.lastError).
   static run(editor, s, t) {
     this.lastError = null
     if (s === undefined || t === undefined) {
@@ -136,4 +136,4 @@ static isValid(graph, order, s, t) {
 }
 
 // Lets Node load this file for testing (ignored in the browser)
-if (typeof module !== 'undefined') module.exports = v2
+if (typeof module !== 'undefined') module.exports = StOrdering

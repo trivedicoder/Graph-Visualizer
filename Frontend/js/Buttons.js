@@ -8,7 +8,9 @@ class Buttons {
     this.graphs      = []       // one Graph per tab
     this.activeIndex = -1       // which tab is open
     this.hint        = document.getElementById('hint')
-    this.pickedS     = null     // s, once the user has clicked it (st-ordering)
+    this.pickedS     = null     // s, once the user has clicked it
+    this.pickFor     = null     // what s and t are being picked for: 'st' (St-ordering) or 'ortho' (Orthogonal)
+    this.lastReport  = null     // the last st-ordering result, for Save as XML
 
     var missing = []            // button ids that aren't in index.html
     var on = function(id, fn) {
@@ -28,6 +30,8 @@ class Buttons {
     on('btnStOrder', () => this.runStOrdering())
     on('btnOrtho',   () => this.runOrtho())
     on('btnXml',     () => this.saveXml())
+    on('btnResultXml',   () => this.saveStXml())                                     // in the result panel
+    on('btnResultClose', () => { document.getElementById('result').hidden = true })  // in the result panel
     on('btnLoad',    () => {
       var intoNewTab = confirm('Load graph into a new tab?\n\nOK = New tab\nCancel = Replace current graph')
       this.load(intoNewTab)
@@ -56,9 +60,9 @@ class Buttons {
 
   //______________________________ St-ordering ______________________________
   // Step 1: the button puts the editor in 'pick' mode and asks for s.
-  runStOrdering() {                                 // runs the st-ordering from Tests/St-ordering/v2.js
-    if (typeof v2 === 'undefined') {                // v2.js isn't loaded, so don't crash
-      alert('st-ordering code (v2.js) is not loaded')
+  runStOrdering() {                                 // runs the st-ordering from Backend/StOrdering.js
+    if (typeof StOrdering === 'undefined' || typeof StReport === 'undefined') {   // a file isn't loaded, so don't crash
+      alert('St-ordering needs StOrdering.js and StReport.js. Check their <script> tags in index.html.')
       return
     }
     if (this.editor.graph.vertices.length < 2) {
@@ -66,16 +70,18 @@ class Buttons {
       return
     }
     this.pickedS = null
+    this.pickFor = 'st'
     this.setMode('pick', 'St-ordering: click the vertex you want as s (start)')
   }
 
-  // Steps 2 and 3: first click is s, second click is t. Then run it and colour s and t.
+  // Steps 2 and 3: first click is s, second click is t. Then run St-ordering or Orthogonal.
   pickEnd(v) {
+    var name = this.pickFor === 'ortho' ? 'Orthogonal' : 'St-ordering'
     if (this.pickedS === null) {                    // first click = s
       this.pickedS        = v.id
       this.editor.markedS = v.id
       this.editor.draw()
-      this.hint.textContent = 'St-ordering: s = ' + v.id + '. Now click the vertex you want as t (end)'
+      this.hint.textContent = name + ': s = ' + v.id + '. Now click the vertex you want as t (end)'
       return
     }
     if (v.id === this.pickedS) {                    // clicked s again
@@ -85,31 +91,55 @@ class Buttons {
 
     var s = this.pickedS, t = v.id                  // second click = t
     this.pickedS = null
-    this.editor.clearBends()                        // st-ordering moves vertices, so old bends are wrong
-    var order = v2.run(this.editor, s, t)
-    if (order) {
-      this.setMode('add', 'St-ordering: ' + order.join(' -> ') + '   (green = s, purple = t)')
-      this.editor.showStOrder(order)
-    } else {
-      this.setMode('add', 'St-ordering failed: ' + v2.lastError + ' Click St-ordering to try again.')
-    }
+    if (this.pickFor === 'ortho') return this.drawOrtho(s, t)
+
+    var report = StReport.build(this.editor.graph, s, t)   // works it out without moving any vertices
+    if (report.error) return this.setMode('add', 'St-ordering failed: ' + report.error + ' Click St-ordering to try again.')
+    this.lastReport = report
+    this.showResult(StReport.text(report))
+    this.setMode('add', 'St-ordering: ' + report.order.join(' -> ') + '   (details below the graph)')
+    this.editor.showStOrder(report.order)           // colours s and t and numbers the vertices (nothing moves)
+  }
+
+  // Shows text in the panel under the graph
+  showResult(text) {
+    var panel = document.getElementById('result')
+    if (!panel) return alert(text)                  // no panel in index.html, so show it in a pop-up instead
+    document.getElementById('resultText').textContent = text
+    panel.hidden = false
+  }
+
+  // Downloads the last st-ordering result as st-ordering.xml
+  saveStXml() {
+    if (!this.lastReport) return
+    StReport.download(StReport.xml(this.lastReport, this.editor), 'st-ordering.xml')
+    this.hint.textContent = 'Saved st-ordering.xml'
   }
 
   //______________________________ Orthogonal drawing ______________________________
   // Returns a message if a file the Orthogonal button needs isn't loaded, or null if everything is there.
   orthoProblem() {
-    if (typeof v2    === 'undefined') return 'v2.js is not loaded. Check its <script> tag in index.html (it must come before main.js).'
-    if (typeof Faces === 'undefined') return 'faces.js is not loaded. Check its <script> tag in index.html (it must come before main.js).'
-    if (typeof Ortho === 'undefined') return 'ortho.js is not loaded. Check its <script> tag in index.html (it must come before main.js).'
+    if (typeof StOrdering    === 'undefined') return 'StOrdering.js is not loaded. Check its <script> tag in index.html (it must come before main.js).'
+    if (typeof Faces === 'undefined') return 'Faces.js is not loaded. Check its <script> tag in index.html (it must come before main.js).'
+    if (typeof Ortho === 'undefined') return 'Orthogonal.js is not loaded. Check its <script> tag in index.html (it must come before main.js).'
     return null
   }
 
-  runOrtho() {                                      // orthogonal drawing from Tests/Orthogonal/ortho.js
+  // Step 1: the button puts the editor in 'pick' mode and asks for s (pickEnd handles the clicks).
+  runOrtho() {
     var problem = this.orthoProblem()
     if (problem) return this.setMode('add', problem)
+    if (this.editor.graph.vertices.length < 2) return this.setMode('add', 'Graph must have at least two vertices.')
+    this.pickedS = null
+    this.pickFor = 'ortho'
+    this.setMode('pick', 'Orthogonal: click the vertex you want as s (start). Tip: pick s and t on the outside of the graph.')
+  }
+
+  // Step 2: s and t are picked, so draw it (orthogonal drawing from Backend/Orthogonal.js)
+  drawOrtho(s, t) {
     try {
-      var d = Ortho.run(this.editor)
-      if (d.error) return this.setMode('add', 'Orthogonal drawing failed: ' + d.error)
+      var d = Ortho.run(this.editor, s, t)
+      if (d.error) return this.setMode('add', 'Orthogonal drawing failed: ' + d.error + ' Click Orthogonal to try again.')
       this.setMode('add', 'Orthogonal: s = ' + d.s + ', t = ' + d.t + ', ' + Ortho.bendCount(d) + ' bends   (green = s, purple = t)')
       this.editor.showStOrder(d.order)
     } catch (err) {                                 // shows the real error instead of doing nothing
