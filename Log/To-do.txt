@@ -1,4 +1,3 @@
-
 1. XML Export
 -------------
    [x] Save the graph as an .xml file (alongside the current graph.json)
@@ -6,19 +5,45 @@
    [x] Use polar coordinates to store vertex positions in the XML
    [x] Test the export on graphs drawn in the editor
    [x] Add loading from .xml so a saved file can be reopened
+   [x] Add faces to the XML export
 
 
-2. St-Ordering
+2. Faces
+--------
+   [x] Sort each vertex's neighbours by angle (rotation system)
+   [x] Check for crossing edges before finding faces
+   [x] Find all faces and mark inner / outer (shoelace formula)
+   [x] Check the face count with Euler's formula
+   [x] Tests (fixed cases + 30 random trials)
+
+
+3. St-Ordering
 --------------
    [x] First version written (v1.js) and linked to the St-ordering button
    [x] Add a biconnectivity check before running the algorithm
-   [ ] Stress test on randomly generated graphs
+   [x] Stress test on randomly generated graphs
+   [x] Fix v1 bugs (ear reversed twice, search looping back, wrong insertion)
+   [x] Second version (v2.js) that also saves the ear decomposition
+   [x] Let the user pick s and t (s green, t purple, must share a face)
+   [x] Show the order number on each vertex ("s (1)", "4", "t (9)")
+   [x] Show the result in a panel under the canvas instead of moving vertices
+   [x] "Save as XML" for the st-ordering result (StReport.js)
 
 
-3. Orthogonal Drawing
+4. Orthogonal Drawing
 ---------------------
-   [ ] Decide on the approach: Biedl-Kant or Tamassia
-   [ ] Define the planar embedding input (edge order around each vertex)
-   [ ] Place vertices one at a time using the st-ordering
-   [ ] Compute final coordinates and bend points
-   [ ] Draw the result on the canvas
+   [x] Decide on the approach: Biedl-Kant or Tamassia
+   [x] Define the planar embedding input (edge order around each vertex)
+   [x] Place vertices one at a time using the st-ordering
+   [x] Compute final coordinates and bend points
+   [x] Draw the result on the canvas
+   [x] Add the "Orthogonal" button
+   [x] Draw edges with bend points in the editor
+   [x] Stress test (~1,000 graphs, ~12,000 s/t pairs)
+
+
+5. Editor
+---------
+   [x] Drag vertices
+   [x] Dashed preview line while drawing an edge
+   [x] Faded ghost vertex while placing a new one

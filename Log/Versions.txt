@@ -50,3 +50,19 @@ V5 (November 5, 2026):
 - Added "Save XML" button in editor
 - Comepleted v1.js
 - Soon implementing Orthogonal Drawing
+
+V6 (December 8, 2026):
+
+- Added face finding (Faces.js): sorts each vertex's neighbours by angle, checks for crossing edges, finds all faces and marks inner/outer
+- Added faces to the XML export
+- Fixed bugs in v1 st-ordering (ears reversed twice, search looping back to start, new vertices inserted in the wrong spot)
+- Completed st-ordering v2: also saves the ear decomposition, not just the order
+- User can now pick s and t for st-ordering (s in green, t in purple, s and t must share a face)
+- Each vertex shows its number in the order, e.g. "s (1)", "4", "t (9)"
+- St-ordering button no longer moves vertices. Shows a result panel under the canvas with a "Save as XML" download (StReport.js)
+- Implemented Orthogonal Drawing (Orthogonal.js), based on Biedl-Kant: vertices placed row by row in st-order, edges use N/E/S/W ports, max degree 4
+- Added "Orthogonal" button, editor now draws edges with bend points
+- Editor: drag vertices, dashed preview line while drawing an edge, faded ghost vertex while placing
+
+
+End.

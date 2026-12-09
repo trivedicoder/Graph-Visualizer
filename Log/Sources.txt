@@ -1,2 +1,13 @@
-https://algo.uni-rostock.de/storages/uni-rostock/Alle_IEF/Inf_ALGO/Publications/Schlipf2019.pdf
-
+https://doi.org/10.1016/S0925-7721(97)00026-6
+https://doi.org/10.1016/0304-3975(76)90086-4
+https://doi.org/10.1137/0216030
+https://en.wikipedia.org/wiki/Bipolar_orientation
+https://en.wikipedia.org/wiki/Ear_decomposition
+https://en.wikipedia.org/wiki/Rotation_system
+https://en.wikipedia.org/wiki/Atan2
+https://en.wikipedia.org/wiki/Shoelace_formula
+https://en.wikipedia.org/wiki/Planar_graph
+https://stackoverflow.com/a/6989383
+https://en.wikipedia.org/wiki/GraphML
+A. Lempel, S. Even and I. Cederbaum. An algorithm for planarity testing of graphs. Theory of Graphs, pages 215-232, 1967.
+G. Di Battista, P. Eades, R. Tamassia and I. G. Tollis. Graph Drawing: Algorithms for the Visualization of Graphs. Prentice Hall, 1999.
